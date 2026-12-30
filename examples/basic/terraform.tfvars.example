@@ -1,0 +1,5 @@
+# Both Costnative values come from `data "costnative_provider_trust_identity"` or the Costnative console.
+# The external ID is issued to your organization; do not invent one.
+trusted_principal_arn = "arn:aws:iam::000000000000:role/costnative-connector-prod"
+external_id           = "cf-00000000000000000000000000000000"
+bucket_name           = "replace-with-a-unique-bucket-name"

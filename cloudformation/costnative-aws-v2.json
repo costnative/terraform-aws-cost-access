@@ -1,0 +1,1021 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Grants Costnative read-only access to this account's cost data and, in a management account, creates the FOCUS 1.2, carbon emissions, Amazon Bedrock caller and, when asked, container split Data Exports Costnative reads, in a bucket the stack creates or one you already have. Costnative issues every parameter; open it from the Costnative console.",
+  "Metadata": {
+    "AWS::CloudFormation::Interface": {
+      "ParameterGroups": [
+        {
+          "Label": {
+            "default": "Costnative (filled in by Costnative, do not change)"
+          },
+          "Parameters": [
+            "TrustedPrincipalArn",
+            "ExternalId",
+            "HandshakeId",
+            "PingbackTopicArn"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Cost export"
+          },
+          "Parameters": [
+            "CreateCostExport",
+            "BucketName",
+            "ExportName",
+            "TimeGranularity",
+            "CarbonExportName",
+            "CreateCarbonExport",
+            "BedrockCallerExportName",
+            "CreateBedrockCallerExport",
+            "ContainerSplitExportName",
+            "CreateContainerSplitExport"
+          ]
+        },
+        {
+          "Label": {
+            "default": "A bucket or export you already have"
+          },
+          "Parameters": [
+            "BucketExists",
+            "BucketRegion",
+            "ExportPrefix",
+            "ExportExists"
+          ]
+        },
+        {
+          "Label": {
+            "default": "Business metrics"
+          },
+          "Parameters": [
+            "GrantCloudWatchMetrics"
+          ]
+        }
+      ]
+    }
+  },
+  "Parameters": {
+    "TrustedPrincipalArn": {
+      "Type": "String",
+      "Description": "The Costnative role this account's role trusts.",
+      "AllowedPattern": "^arn:aws[a-z-]*:iam::[0-9]{12}:role/.+$"
+    },
+    "ExternalId": {
+      "Type": "String",
+      "Description": "Your Costnative organization's external ID.",
+      "AllowedPattern": "^cf-[0-9a-f]{32}$",
+      "NoEcho": true
+    },
+    "HandshakeId": {
+      "Type": "String",
+      "Description": "Ties this stack to the connection you started in Costnative."
+    },
+    "PingbackTopicArn": {
+      "Type": "String",
+      "Description": "Where the stack tells Costnative the role is ready.",
+      "AllowedPattern": "^arn:aws[a-z-]*:sns:(us-east-1|eusc-de-east-1):[0-9]{12}:.+$"
+    },
+    "CreateCostExport": {
+      "Type": "String",
+      "Description": "true creates the bucket and a daily or hourly (TimeGranularity) FOCUS 1.2 Data Export, which in a member account holds only that account's cost; false connects through Cost Explorer only, for example where a service control policy blocks Data Exports.",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Default": "true"
+    },
+    "BucketName": {
+      "Type": "String",
+      "Description": "The bucket to create for the export or, when BucketExists is true, the bucket you already have. Ignored when CreateCostExport is false.",
+      "AllowedPattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
+    },
+    "ExportName": {
+      "Type": "String",
+      "Description": "The Data Export to create or, when ExportExists is true, the one you already have. A Data Export's name is unique in the account, so Costnative issues one for each connection.",
+      "AllowedPattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "TimeGranularity": {
+      "Type": "String",
+      "Description": "How finely the FOCUS 1.2 Data Export the stack creates prices each line: DAILY, one row per line and day, or HOURLY, one per line and hour, which Costnative can show hour by hour and which holds up to 24 times the rows in the bucket. Ignored when ExportExists is true.",
+      "AllowedValues": [
+        "DAILY",
+        "HOURLY"
+      ],
+      "Default": "DAILY"
+    },
+    "CarbonExportName": {
+      "Type": "String",
+      "Description": "The carbon emissions Data Export to create when CreateCarbonExport is true. A Data Export's name is unique in the account, so Costnative issues one for each connection.",
+      "AllowedPattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "CreateCarbonExport": {
+      "Type": "String",
+      "Description": "true to also export the account's carbon emissions, which needs sustainability:GetCarbonFootprintSummary; false to connect cost without them; set false if the stack fails on CarbonExport.",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Default": "true"
+    },
+    "BedrockCallerExportName": {
+      "Type": "String",
+      "Description": "The Amazon Bedrock caller Data Export to create when CreateBedrockCallerExport is true: CUR 2.0 with caller identity, Bedrock rows only, which Costnative reads to split Bedrock cost by the IAM role or user that called the model. A Data Export's name is unique in the account, so Costnative issues one for each connection.",
+      "AllowedPattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "CreateBedrockCallerExport": {
+      "Type": "String",
+      "Description": "true to also export Amazon Bedrock cost by caller (IAM principal); false to skip it.",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Default": "true"
+    },
+    "ContainerSplitExportName": {
+      "Type": "String",
+      "Description": "The container split Data Export to create when CreateContainerSplitExport is true. A Data Export's name is unique in the account, so Costnative issues one for each connection.",
+      "AllowedPattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "CreateContainerSplitExport": {
+      "Type": "String",
+      "Description": "true to also export Amazon EKS and Amazon ECS cost split by pod and task (CUR 2.0 with split cost allocation data), named in ContainerSplitExportName. It delivers rows once split cost allocation data is turned on for EKS or ECS in the management account's Cost Management preferences; for ECS, services and tasks also need enableECSManagedTags and the aws:ecs:serviceName cost allocation tag activated. false to skip it.",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Default": "false"
+    },
+    "BucketExists": {
+      "Type": "String",
+      "Description": "true delivers the exports to the bucket you already have in this account, named in BucketName and in BucketRegion, instead of creating one. The stack does not change that bucket's policy: for a new export it must already let AWS Data Exports deliver, as the Costnative docs show.",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Default": "false"
+    },
+    "BucketRegion": {
+      "Type": "String",
+      "Description": "The region of the bucket you already have. A bucket the stack creates is in us-east-1.",
+      "Default": "us-east-1",
+      "AllowedPattern": "^[a-z]{2}(-[a-z]+)+-[0-9]$"
+    },
+    "ExportPrefix": {
+      "Type": "String",
+      "Description": "The folder the exports are delivered under, and the only one Costnative may read files in: Costnative reads s3://<BucketName>/<ExportPrefix>/<ExportName>/. Letters, digits, '-', '_', '.' and '/', with no '..'.",
+      "Default": "costnative",
+      "AllowedPattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+    },
+    "ExportExists": {
+      "Type": "String",
+      "Description": "true reads a Data Export you already deliver to s3://<BucketName>/<ExportPrefix>/<ExportName>/ instead of creating one, and needs BucketExists true. It must be FOCUS 1.2 with AWS columns, every column, daily or hourly.",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Default": "false"
+    },
+    "GrantCloudWatchMetrics": {
+      "Type": "String",
+      "Description": "true also grants the role cloudwatch:GetMetricData, which reads every CloudWatch metric in this account; Costnative calls it only for the metrics a member binds to a business metric. false keeps the role to its cost reads.",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Default": "false"
+    }
+  },
+  "Rules": {
+    "UsEast1Only": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "AWS::Region"
+                  },
+                  "us-east-1"
+                ]
+              },
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "AWS::Region"
+                  },
+                  "eusc-de-east-1"
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Create this stack in us-east-1, or in eusc-de-east-1 in the AWS European Sovereign Cloud: AWS Data Exports and the Costnative pingback run there."
+        }
+      ]
+    },
+    "ExistingExportNeedsExistingBucket": {
+      "RuleCondition": {
+        "Fn::Equals": [
+          {
+            "Ref": "ExportExists"
+          },
+          "true"
+        ]
+      },
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Equals": [
+              {
+                "Ref": "BucketExists"
+              },
+              "true"
+            ]
+          },
+          "AssertDescription": "An export you already have is read from a bucket you already have: set BucketExists to true too."
+        }
+      ]
+    },
+    "CreatedBucketInUsEast1": {
+      "RuleCondition": {
+        "Fn::Equals": [
+          {
+            "Ref": "BucketExists"
+          },
+          "false"
+        ]
+      },
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Equals": [
+              {
+                "Ref": "BucketRegion"
+              },
+              "us-east-1"
+            ]
+          },
+          "AssertDescription": "The stack creates its bucket in us-east-1: leave BucketRegion at us-east-1, or set BucketExists to true for a bucket you already have elsewhere."
+        }
+      ]
+    }
+  },
+  "Conditions": {
+    "IsEusc": {
+      "Fn::Equals": [
+        {
+          "Ref": "AWS::Partition"
+        },
+        "aws-eusc"
+      ]
+    },
+    "CreateExport": {
+      "Fn::And": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "CreateCostExport"
+            },
+            "true"
+          ]
+        },
+        {
+          "Fn::Not": [
+            {
+              "Condition": "IsEusc"
+            }
+          ]
+        }
+      ]
+    },
+    "CreateCarbon": {
+      "Fn::And": [
+        {
+          "Condition": "CreateExport"
+        },
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "CreateCarbonExport"
+            },
+            "true"
+          ]
+        }
+      ]
+    },
+    "CreateBedrockCallers": {
+      "Fn::And": [
+        {
+          "Condition": "CreateExport"
+        },
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "CreateBedrockCallerExport"
+            },
+            "true"
+          ]
+        }
+      ]
+    },
+    "CreateContainerSplit": {
+      "Fn::And": [
+        {
+          "Condition": "CreateExport"
+        },
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "CreateContainerSplitExport"
+            },
+            "true"
+          ]
+        }
+      ]
+    },
+    "CreateBucket": {
+      "Fn::And": [
+        {
+          "Condition": "CreateExport"
+        },
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "BucketExists"
+            },
+            "false"
+          ]
+        }
+      ]
+    },
+    "CreateFocusExport": {
+      "Fn::And": [
+        {
+          "Condition": "CreateExport"
+        },
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "ExportExists"
+            },
+            "false"
+          ]
+        }
+      ]
+    },
+    "ReadCloudWatchMetrics": {
+      "Fn::And": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "GrantCloudWatchMetrics"
+            },
+            "true"
+          ]
+        },
+        {
+          "Fn::Not": [
+            {
+              "Condition": "IsEusc"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "Role": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Read-only cost access for Costnative.",
+        "MaxSessionDuration": 3600,
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Ref": "TrustedPrincipalArn"
+                }
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "sts:ExternalId": {
+                    "Ref": "ExternalId"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "cost-read",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "CostExplorerReadOnly",
+                  "Effect": "Allow",
+                  "Action": [
+                    "ce:GetCostAndUsage"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Sid": "CostExplorerCommitmentsReadOnly",
+                  "Effect": "Allow",
+                  "Action": [
+                    "ce:GetReservationUtilization",
+                    "ce:GetSavingsPlansUtilizationDetails",
+                    "ce:GetSavingsPlansPurchaseRecommendation"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Sid": "OrganizationsReadOnly",
+                  "Effect": "Allow",
+                  "Action": [
+                    "organizations:ListAccounts"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Sid": "CostOptimizationHubReadOnly",
+                  "Effect": "Allow",
+                  "Action": [
+                    "cost-optimization-hub:ListRecommendations",
+                    "cost-optimization-hub:ListEnrollmentStatuses"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Sid": "CreditsReadOnly",
+                  "Effect": "Allow",
+                  "Action": [
+                    "billing:GetCredits"
+                  ],
+                  "Resource": "*"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ExportRead": {
+      "Type": "AWS::IAM::RolePolicy",
+      "Condition": "CreateExport",
+      "Properties": {
+        "RoleName": {
+          "Ref": "Role"
+        },
+        "PolicyName": "export-read",
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "ExportBucketList",
+              "Effect": "Allow",
+              "Action": [
+                "s3:ListBucket"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}"
+              }
+            },
+            {
+              "Sid": "ExportObjectRead",
+              "Effect": "Allow",
+              "Action": [
+                "s3:GetObject"
+              ],
+              "Resource": {
+                "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/${ExportPrefix}/*"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "CloudWatchRead": {
+      "Type": "AWS::IAM::RolePolicy",
+      "Condition": "ReadCloudWatchMetrics",
+      "Properties": {
+        "RoleName": {
+          "Ref": "Role"
+        },
+        "PolicyName": "cloudwatch-read",
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "CloudWatchMetricsReadOnly",
+              "Effect": "Allow",
+              "Action": [
+                "cloudwatch:GetMetricData"
+              ],
+              "Resource": "*"
+            }
+          ]
+        }
+      }
+    },
+    "ExportBucket": {
+      "Type": "AWS::S3::Bucket",
+      "Condition": "CreateBucket",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "BucketName": {
+          "Ref": "BucketName"
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true
+        },
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ExportBucketPolicy": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Condition": "CreateBucket",
+      "Properties": {
+        "Bucket": {
+          "Ref": "ExportBucket"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "AllowDataExportsDelivery",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": [
+                  "billingreports.amazonaws.com",
+                  "bcm-data-exports.amazonaws.com"
+                ]
+              },
+              "Action": [
+                "s3:PutObject",
+                "s3:GetBucketPolicy"
+              ],
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/*"
+                }
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "StringLike": {
+                  "aws:SourceArn": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:cur:us-east-1:${AWS::AccountId}:definition/*"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:bcm-data-exports:us-east-1:${AWS::AccountId}:export/*"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "Sid": "DenyInsecureTransport",
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:*",
+              "Resource": [
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}"
+                },
+                {
+                  "Fn::Sub": "arn:${AWS::Partition}:s3:::${BucketName}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ExportBucketReady": {
+      "Type": "AWS::CloudFormation::WaitConditionHandle",
+      "Condition": "CreateExport",
+      "Metadata": {
+        "BucketPolicy": {
+          "Fn::If": [
+            "CreateBucket",
+            {
+              "Ref": "ExportBucketPolicy"
+            },
+            ""
+          ]
+        }
+      }
+    },
+    "FocusExport": {
+      "Type": "AWS::BCMDataExports::Export",
+      "Condition": "CreateFocusExport",
+      "DependsOn": "ExportBucketReady",
+      "Properties": {
+        "Export": {
+          "Name": {
+            "Ref": "ExportName"
+          },
+          "Description": "FOCUS 1.2 cost and usage for Costnative.",
+          "DataQuery": {
+            "QueryStatement": "SELECT AvailabilityZone, BilledCost, BillingAccountId, BillingAccountName, BillingAccountType, BillingCurrency, BillingPeriodEnd, BillingPeriodStart, CapacityReservationId, CapacityReservationStatus, ChargeCategory, ChargeClass, ChargeDescription, ChargeFrequency, ChargePeriodEnd, ChargePeriodStart, CommitmentDiscountCategory, CommitmentDiscountId, CommitmentDiscountName, CommitmentDiscountQuantity, CommitmentDiscountStatus, CommitmentDiscountType, CommitmentDiscountUnit, ConsumedQuantity, ConsumedUnit, ContractedCost, ContractedUnitPrice, EffectiveCost, InvoiceId, InvoiceIssuerName, ListCost, ListUnitPrice, PricingCategory, PricingCurrency, PricingCurrencyContractedUnitPrice, PricingCurrencyEffectiveCost, PricingCurrencyListUnitPrice, PricingQuantity, PricingUnit, ProviderName, PublisherName, RegionId, RegionName, ResourceId, ResourceName, ResourceType, ServiceCategory, ServiceName, ServiceSubcategory, SkuId, SkuMeter, SkuPriceDetails, SkuPriceId, SubAccountId, SubAccountName, SubAccountType, Tags, x_Discounts, x_Operation, x_ServiceCode FROM FOCUS_1_2_AWS",
+            "TableConfigurations": {
+              "FOCUS_1_2_AWS": {
+                "TIME_GRANULARITY": {
+                  "Ref": "TimeGranularity"
+                }
+              }
+            }
+          },
+          "DestinationConfigurations": {
+            "S3Destination": {
+              "S3Bucket": {
+                "Fn::If": [
+                  "CreateBucket",
+                  {
+                    "Ref": "ExportBucket"
+                  },
+                  {
+                    "Ref": "BucketName"
+                  }
+                ]
+              },
+              "S3Prefix": {
+                "Ref": "ExportPrefix"
+              },
+              "S3Region": {
+                "Ref": "BucketRegion"
+              },
+              "S3OutputConfigurations": {
+                "Overwrite": "OVERWRITE_REPORT",
+                "Format": "TEXT_OR_CSV",
+                "Compression": "GZIP",
+                "OutputType": "CUSTOM"
+              }
+            }
+          },
+          "RefreshCadence": {
+            "Frequency": "SYNCHRONOUS"
+          }
+        }
+      }
+    },
+    "CarbonExport": {
+      "Type": "AWS::BCMDataExports::Export",
+      "Condition": "CreateCarbon",
+      "DependsOn": "ExportBucketReady",
+      "Properties": {
+        "Export": {
+          "Name": {
+            "Ref": "CarbonExportName"
+          },
+          "Description": "Carbon emissions for Costnative.",
+          "DataQuery": {
+            "QueryStatement": "SELECT last_refresh_timestamp, usage_period_start, usage_period_end, location, model_version, payer_account_id, usage_account_id, product_code, region_code, total_lbm_emissions_value, total_lbm_emissions_unit, total_mbm_emissions_value, total_mbm_emissions_unit, total_scope_1_emissions_value, total_scope_1_emissions_unit, total_scope_2_lbm_emissions_value, total_scope_2_lbm_emissions_unit, total_scope_2_mbm_emissions_value, total_scope_2_mbm_emissions_unit, total_scope_3_lbm_emissions_value, total_scope_3_lbm_emissions_unit, total_scope_3_mbm_emissions_value, total_scope_3_mbm_emissions_unit FROM CARBON_EMISSIONS"
+          },
+          "DestinationConfigurations": {
+            "S3Destination": {
+              "S3Bucket": {
+                "Fn::If": [
+                  "CreateBucket",
+                  {
+                    "Ref": "ExportBucket"
+                  },
+                  {
+                    "Ref": "BucketName"
+                  }
+                ]
+              },
+              "S3Prefix": {
+                "Ref": "ExportPrefix"
+              },
+              "S3Region": {
+                "Ref": "BucketRegion"
+              },
+              "S3OutputConfigurations": {
+                "Overwrite": "OVERWRITE_REPORT",
+                "Format": "PARQUET",
+                "Compression": "PARQUET",
+                "OutputType": "CUSTOM"
+              }
+            }
+          },
+          "RefreshCadence": {
+            "Frequency": "SYNCHRONOUS"
+          }
+        }
+      }
+    },
+    "BedrockCallerExport": {
+      "Type": "AWS::BCMDataExports::Export",
+      "Condition": "CreateBedrockCallers",
+      "DependsOn": "ExportBucketReady",
+      "Properties": {
+        "Export": {
+          "Name": {
+            "Ref": "BedrockCallerExportName"
+          },
+          "Description": "Amazon Bedrock cost by caller for Costnative.",
+          "DataQuery": {
+            "QueryStatement": "SELECT line_item_usage_start_date, line_item_usage_account_id, line_item_product_code, line_item_usage_type, line_item_operation, line_item_line_item_type, line_item_unblended_cost, line_item_resource_id, line_item_iam_principal, tags FROM COST_AND_USAGE_REPORT WHERE line_item_product_code IN ('AmazonBedrock', 'AmazonBedrockService', 'AmazonBedrockFoundationModels')",
+            "TableConfigurations": {
+              "COST_AND_USAGE_REPORT": {
+                "TIME_GRANULARITY": "DAILY",
+                "INCLUDE_RESOURCES": "TRUE",
+                "INCLUDE_IAM_PRINCIPAL_DATA": "TRUE",
+                "INCLUDE_SPLIT_COST_ALLOCATION_DATA": "FALSE",
+                "INCLUDE_MANUAL_DISCOUNT_COMPATIBILITY": "FALSE"
+              }
+            }
+          },
+          "DestinationConfigurations": {
+            "S3Destination": {
+              "S3Bucket": {
+                "Fn::If": [
+                  "CreateBucket",
+                  {
+                    "Ref": "ExportBucket"
+                  },
+                  {
+                    "Ref": "BucketName"
+                  }
+                ]
+              },
+              "S3Prefix": {
+                "Ref": "ExportPrefix"
+              },
+              "S3Region": {
+                "Ref": "BucketRegion"
+              },
+              "S3OutputConfigurations": {
+                "Overwrite": "OVERWRITE_REPORT",
+                "Format": "TEXT_OR_CSV",
+                "Compression": "GZIP",
+                "OutputType": "CUSTOM"
+              }
+            }
+          },
+          "RefreshCadence": {
+            "Frequency": "SYNCHRONOUS"
+          }
+        }
+      }
+    },
+    "ContainerSplitExport": {
+      "Type": "AWS::BCMDataExports::Export",
+      "Condition": "CreateContainerSplit",
+      "DependsOn": "ExportBucketReady",
+      "Properties": {
+        "Export": {
+          "Name": {
+            "Ref": "ContainerSplitExportName"
+          },
+          "Description": "Amazon EKS and Amazon ECS cost split by pod and task for Costnative.",
+          "DataQuery": {
+            "QueryStatement": "SELECT bill_billing_period_start_date, bill_payer_account_id, line_item_usage_account_id, line_item_usage_start_date, line_item_line_item_type, line_item_operation, line_item_usage_type, line_item_resource_id, line_item_unblended_cost, line_item_currency_code, product_region_code, savings_plan_savings_plan_effective_cost, pricing_public_on_demand_cost, split_line_item_parent_resource_id, split_line_item_split_cost, split_line_item_net_split_cost, split_line_item_public_on_demand_split_cost, split_line_item_unused_cost, split_line_item_net_unused_cost, split_line_item_public_on_demand_unused_cost, resource_tags FROM COST_AND_USAGE_REPORT WHERE line_item_operation IN ('EKSPod-EC2', 'ECSTask-EC2', 'FargatePod', 'FargateTask')",
+            "TableConfigurations": {
+              "COST_AND_USAGE_REPORT": {
+                "TIME_GRANULARITY": "DAILY",
+                "INCLUDE_RESOURCES": "TRUE",
+                "INCLUDE_IAM_PRINCIPAL_DATA": "FALSE",
+                "INCLUDE_SPLIT_COST_ALLOCATION_DATA": "TRUE",
+                "INCLUDE_MANUAL_DISCOUNT_COMPATIBILITY": "FALSE"
+              }
+            }
+          },
+          "DestinationConfigurations": {
+            "S3Destination": {
+              "S3Bucket": {
+                "Fn::If": [
+                  "CreateBucket",
+                  {
+                    "Ref": "ExportBucket"
+                  },
+                  {
+                    "Ref": "BucketName"
+                  }
+                ]
+              },
+              "S3Prefix": {
+                "Ref": "ExportPrefix"
+              },
+              "S3Region": {
+                "Ref": "BucketRegion"
+              },
+              "S3OutputConfigurations": {
+                "Overwrite": "OVERWRITE_REPORT",
+                "Format": "TEXT_OR_CSV",
+                "Compression": "GZIP",
+                "OutputType": "CUSTOM"
+              }
+            }
+          },
+          "RefreshCadence": {
+            "Frequency": "SYNCHRONOUS"
+          }
+        }
+      }
+    },
+    "Connection": {
+      "Type": "Custom::Connection",
+      "Properties": {
+        "ServiceToken": {
+          "Ref": "PingbackTopicArn"
+        },
+        "HandshakeId": {
+          "Ref": "HandshakeId"
+        },
+        "RoleArn": {
+          "Fn::GetAtt": [
+            "Role",
+            "Arn"
+          ]
+        },
+        "BucketName": {
+          "Fn::If": [
+            "CreateExport",
+            {
+              "Ref": "BucketName"
+            },
+            ""
+          ]
+        },
+        "BucketRegion": {
+          "Fn::If": [
+            "CreateExport",
+            {
+              "Ref": "BucketRegion"
+            },
+            ""
+          ]
+        },
+        "ExportPrefix": {
+          "Fn::If": [
+            "CreateExport",
+            {
+              "Ref": "ExportPrefix"
+            },
+            ""
+          ]
+        },
+        "ExportName": {
+          "Fn::If": [
+            "CreateExport",
+            {
+              "Ref": "ExportName"
+            },
+            ""
+          ]
+        },
+        "ExportReadPolicy": {
+          "Fn::If": [
+            "CreateExport",
+            {
+              "Ref": "ExportRead"
+            },
+            ""
+          ]
+        },
+        "ExportArn": {
+          "Fn::If": [
+            "CreateFocusExport",
+            {
+              "Ref": "FocusExport"
+            },
+            ""
+          ]
+        },
+        "CarbonExportName": {
+          "Fn::If": [
+            "CreateCarbon",
+            {
+              "Ref": "CarbonExportName"
+            },
+            ""
+          ]
+        },
+        "CarbonExportArn": {
+          "Fn::If": [
+            "CreateCarbon",
+            {
+              "Ref": "CarbonExport"
+            },
+            ""
+          ]
+        },
+        "BedrockCallerExportName": {
+          "Fn::If": [
+            "CreateBedrockCallers",
+            {
+              "Ref": "BedrockCallerExportName"
+            },
+            ""
+          ]
+        },
+        "BedrockCallerExportArn": {
+          "Fn::If": [
+            "CreateBedrockCallers",
+            {
+              "Ref": "BedrockCallerExport"
+            },
+            ""
+          ]
+        },
+        "ContainerSplitExportName": {
+          "Fn::If": [
+            "CreateContainerSplit",
+            {
+              "Ref": "ContainerSplitExportName"
+            },
+            ""
+          ]
+        },
+        "ContainerSplitExportArn": {
+          "Fn::If": [
+            "CreateContainerSplit",
+            {
+              "Ref": "ContainerSplitExport"
+            },
+            ""
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "RoleArn": {
+      "Description": "The role Costnative assumes.",
+      "Value": {
+        "Fn::GetAtt": [
+          "Role",
+          "Arn"
+        ]
+      }
+    },
+    "BucketName": {
+      "Condition": "CreateExport",
+      "Description": "Where the FOCUS 1.2 export is delivered.",
+      "Value": {
+        "Ref": "BucketName"
+      }
+    },
+    "ExportName": {
+      "Condition": "CreateExport",
+      "Description": "The Data Export Costnative reads.",
+      "Value": {
+        "Ref": "ExportName"
+      }
+    },
+    "CarbonExportName": {
+      "Condition": "CreateCarbon",
+      "Description": "The carbon emissions Data Export Costnative reads.",
+      "Value": {
+        "Ref": "CarbonExportName"
+      }
+    },
+    "BedrockCallerExportName": {
+      "Condition": "CreateBedrockCallers",
+      "Description": "The Amazon Bedrock caller Data Export Costnative reads.",
+      "Value": {
+        "Ref": "BedrockCallerExportName"
+      }
+    },
+    "ContainerSplitExportName": {
+      "Condition": "CreateContainerSplit",
+      "Description": "The container split Data Export Costnative reads.",
+      "Value": {
+        "Ref": "ContainerSplitExportName"
+      }
+    }
+  }
+}
