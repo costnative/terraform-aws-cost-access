@@ -1,0 +1,3 @@
+# Both values come from `data "costnative_provider_trust_identity"` or the Costnative console.
+trusted_principal_arn = "arn:aws:iam::000000000000:role/costnative-connector-prod"
+external_id           = "cf-00000000000000000000000000000000"
